@@ -11,6 +11,7 @@ from PIL import Image
 
 from ds560 import protocol as p
 from ds560.pdf import write_pdf
+from ds560.link import InvalidCommand
 from ds560.scan import ScanSettings, finish_jpeg, parse_dims, parse_tokens, run_scan
 
 
@@ -83,6 +84,8 @@ class FakeLink:
         self.sent.append((cmd, params))
         if cmd == p.CMD_IMG:
             tokens, data = self.img.pop(0)
+            if tokens == b"INVD":
+                raise InvalidCommand("INVD")
         elif cmd == p.CMD_PARA:
             tokens, data = b"#nrdNONE#parOK  ", b""
         else:
@@ -98,6 +101,24 @@ def test_run_scan_duplex(monkeypatch):
     assert [pg.side for pg in pages] == ["IMGA", "IMGB"]
     assert [pg.jpeg() for pg in pages] == [front, back]
     assert [c for c, _ in link.sent[:4]] == [p.CMD_PARA, p.CMD_STAT, p.CMD_PARA, p.CMD_TRDT]
+
+
+
+def test_run_scan_ends_on_invd_after_last_page(monkeypatch):
+    # FF-680W: nach der letzten Seite kommt INVD statt "#errADF PE"
+    monkeypatch.setattr("ds560.scan.IMG_POLL_INTERVAL", 0)
+    front, back = make_jpeg(64, 40, (255, 0, 0)), make_jpeg(64, 40, (0, 0, 255))
+    link = FakeLink(as_firmware(front, 300), as_firmware(back, 300))
+    link.img[-1] = (b"INVD", b"")
+    pages = run_scan(link, ScanSettings())
+    assert [pg.jpeg() for pg in pages] == [front, back]
+
+
+def test_run_scan_invd_before_any_page_is_an_error():
+    link = FakeLink(b"", b"")
+    link.img = [(b"INVD", b"")]
+    with pytest.raises(InvalidCommand):
+        run_scan(link, ScanSettings())
 
 
 # --- PDF -------------------------------------------------------------------

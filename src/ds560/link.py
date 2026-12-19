@@ -26,6 +26,10 @@ class ProtocolError(RuntimeError):
     """Der Scanner hat etwas Unerwartetes geschickt."""
 
 
+class InvalidCommand(ProtocolError):
+    """Der Scanner lehnt den Befehl mit ``INVD`` ab."""
+
+
 def mask_serial(data: bytes) -> bytes:
     """Maskiert die Seriennummer (``#S/N``) für Logs."""
     return re.sub(rb"(#S/Nh[0-9A-F]{3})[^#]*", rb"\1XXXX", data)
@@ -114,6 +118,8 @@ class Link:
         else:
             header = self.transact(p.esci2_header(cmd), p.ESCI2_REPLY_HEADER_LEN)
         reply = p.parse_reply_header(header)
+        if reply.cmd == b"INVD":
+            raise InvalidCommand(f"Scanner lehnt {cmd!r} ab (INVD)")
         if reply.cmd != cmd:
             raise ProtocolError(f"Antwort auf {cmd!r} ist {reply.cmd!r}")
         data = self.transact(b"", reply.data_len) if reply.data_len else b""

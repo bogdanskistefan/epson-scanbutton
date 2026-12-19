@@ -188,6 +188,11 @@ firmware stops at the real end of the page.
 Front and back blocks alternate. A reply with `#typIMGB` and length 0 means the
 back side has nothing ready at the moment.
 
+**FF-680W differences** (live test): `#pst` carries an extra field after the
+width (`#psti0002550d000i0003520`), and `#pen` an extra `#lftd000` token. After
+the last page the scanner does not send `#errADF PE`; it answers the next `IMG `
+with an `INVD` reply header instead. The following `STAT` reports `#ERRADF PE`.
+
 ### JPEG quirks
 
 Each page is one baseline JFIF stream, delivered in blocks, but:

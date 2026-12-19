@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import protocol as p
-from .link import Link
+from .link import InvalidCommand, Link, ProtocolError
 
 log = logging.getLogger(__name__)
 
@@ -145,7 +145,15 @@ def run_scan(link: Link, settings: ScanSettings) -> list[Page]:
     done: dict[str, list[Page]] = {"IMGA": [], "IMGB": []}
     last_data = time.monotonic()
     while True:
-        reply, data = link.esci2(p.CMD_IMG)
+        try:
+            reply, data = link.esci2(p.CMD_IMG)
+        except InvalidCommand:
+            # FF-680W: meldet am Ende kein "#errADF PE", sondern lehnt das
+            # nächste IMG mit INVD ab. Nur nach fertigen Seiten als Ende werten.
+            if open_pages or not (done["IMGA"] or done["IMGB"]):
+                raise
+            log.debug("IMG mit INVD abgelehnt -> Scan beendet")
+            break
         tok = parse_tokens(reply.tokens)
         if "err" in tok:
             err = tok["err"].decode("latin-1").strip()
@@ -177,8 +185,11 @@ def run_scan(link: Link, settings: ScanSettings) -> list[Page]:
                 raise ScanError("Scanner liefert keine Daten mehr")
             time.sleep(IMG_POLL_INTERVAL)
 
-    _, stat = link.esci2(p.CMD_STAT)
-    log.debug("STAT nach Scan: %s", stat)
+    try:
+        _, stat = link.esci2(p.CMD_STAT)
+        log.debug("STAT nach Scan: %s", stat)
+    except ProtocolError as exc:
+        log.debug("STAT nach Scan fehlgeschlagen: %s", exc)
     if open_pages:
         log.warning("Unvollständige Seiten verworfen: %s", list(open_pages))
     pages = []
