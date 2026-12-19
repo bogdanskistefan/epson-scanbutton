@@ -127,3 +127,14 @@ def test_config_settings_and_validation():
     for bad in ({"resolution": 400}, {"color": "bunt"}, {"jpeg_quality": 0}, {"duplex": "ja"}):
         with pytest.raises(ConfigError):
             scan_settings(bad)
+
+
+def test_parse_dims_ds560_format():
+    assert parse_dims(b"i0005100i0007537") == (5100, 7537)
+    assert parse_dims(b"i0005100i0000000i0008872") == (5100, 8872)
+
+
+def test_parse_dims_ff680w_extra_field():
+    # FF-680W: Zusatzfeld "d000" hinter der Breite
+    assert parse_dims(b"i0002550d000i0003300") == (2550, 3300)
+    assert parse_dims(b"i0002550d000i0000000i0004200") == (2550, 4200)

@@ -19,6 +19,7 @@ angefragte statt der tatsächlichen Höhe. ``finish_jpeg`` korrigiert beides.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -85,8 +86,13 @@ def parse_tokens(tokens: bytes) -> dict[str, bytes]:
 
 def parse_dims(value: bytes) -> tuple[int, int]:
     """Breite und Höhe: ``#pen i0005100i0007537`` -> (5100, 7537);
-    ``#pst i0005100i0000000i0008872`` (Breite, ?, Höhe) -> (5100, 8872)."""
-    nums = [int(x) for x in value.split(b"i") if x]
+    ``#pst i0005100i0000000i0008872`` (Breite, ?, Höhe) -> (5100, 8872).
+
+    Der FF-680W hängt an Werte noch Zusatzfelder an (z. B. ``i0002550d000``);
+    daher zählen nur die sieben Ziffern hinter jedem ``i``, der Rest wird ignoriert."""
+    nums = [int(x) for x in re.findall(rb"i(\d{7})", value)]
+    if not nums:
+        raise ValueError(f"keine Maße in {value!r}")
     return nums[0], nums[-1]
 
 
