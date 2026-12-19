@@ -93,14 +93,16 @@ The scanner cannot skip blank pages, and Paperless-ngx has no built-in option
 for it. [`contrib/paperless/remove-blank-pages.sh`](contrib/paperless/remove-blank-pages.sh)
 is a pre-consume script based on the blank-page example in the
 [Paperless-ngx wiki](https://github.com/paperless-ngx/paperless-ngx/wiki/Pre-Consume-Script-Examples).
-It decides on black coverage only: Ghostscript's `ink_cov` counts the paper
-tone of a colour scan as cyan/magenta/yellow, so the wiki's CMYK sum does not
-separate blank from printed pages. It only touches files written by the daemon
+It renders each page in greyscale, ignores the margins (punch holes, edge
+shadows) and counts the pixels clearly darker than the paper tone. Ghostscript's
+`ink_cov`, which the wiki uses, counts the paper tone itself as ink, so it
+cannot separate blank from printed pages — in a greyscale scan a blank page came
+to ~13 % black, a text page to ~15 %. It only touches files written by the daemon
 (`scan_*.pdf`) and never removes all pages.
 
 ```
 PAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/data/scripts/remove-blank-pages.sh
-BLANK_PAGE_MAX_K=0.2   # optional; percent black below which a page counts as blank
+BLANK_PAGE_MAX_DARK=0.1   # optional; percent dark pixels below which a page counts as blank
 ```
 
 When you split documents with PATCH T sheets, print the sheet on both sides:
